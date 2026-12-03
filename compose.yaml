@@ -1,0 +1,65 @@
+x-runtime: &runtime
+    image: ${COMPOSE_PROJECT_NAME}-runtime
+    user: "${LOCAL_UID}:${LOCAL_GID}"
+    group_add: ["1000"]
+    init: true
+    shm_size: 8gb
+    healthcheck:
+        disable: true
+    environment:
+        ACCEPT_EULA: "Y"
+        OMNI_KIT_ACCEPT_EULA: "yes"
+        NVIDIA_DRIVER_CAPABILITIES: all
+        OMP_NUM_THREADS: "${OMP_NUM_THREADS:-8}"
+        HISTFILE: /root/.cache/bash_history
+    deploy:
+        resources:
+            reservations:
+                devices:
+                    - driver: nvidia
+                      count: 1
+                      capabilities: [gpu]
+    volumes:
+        - ${SURF_PROJECT:-./project}:/work
+        - .:/opt/surf/repo:ro
+        - ./.state/cache:/root/.cache
+        - ./.state/config:/root/.config
+        - ./.state/omniverse:/root/.nvidia-omniverse
+        - ./.state/compute:/root/.nv/ComputeCache
+        - ./.state/kit-cache:/isaac-sim/kit/cache
+        - ./.state/kit-data:/isaac-sim/kit/data
+        - ./.state/kit-logs:/isaac-sim/kit/logs
+        - ./.state/ov-data:/root/.local/share/ov/data
+        - ./.state/documents:/root/Documents
+        - ./.state/hub:/var/cache/hub
+    logging:
+        driver: json-file
+        options:
+            max-size: 20m
+            max-file: "3"
+
+services:
+    runtime:
+        <<: *runtime
+        build:
+            context: .
+            args:
+                ISAAC_IMAGE: ${ISAAC_IMAGE}
+                UV_IMAGE: ${UV_IMAGE}
+                LOCAL_UID: ${LOCAL_UID}
+                LOCAL_GID: ${LOCAL_GID}
+        profiles: [tools]
+
+    editor:
+        <<: *runtime
+        ports:
+            - "127.0.0.1:49100:49100"
+            - "127.0.0.1:47998:47998/udp"
+        command:
+            - /isaac-sim/runheadless.sh
+            - --/renderer/multiGpu/enabled=false
+            - --/renderer/activeGpu=0
+            - --/exts/omni.kit.livestream.app/primaryStream/publicIp=127.0.0.1
+            - --/exts/omni.kit.livestream.app/primaryStream/signalPort=49100
+            - --/exts/omni.kit.livestream.app/primaryStream/streamPort=47998
+            - --/exts/omni.kit.livestream.app/primaryStream/enableEventTracing=false

@@ -1,0 +1,6 @@
+.env
+.state/
+project/
+__pycache__/
+.ruff_cache/
+.venv/

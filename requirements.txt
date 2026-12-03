@@ -1,0 +1,4 @@
+imageio-ffmpeg==0.6.0
+moviepy==1.0.3
+proglog==0.1.12
+torchrl==0.14.0

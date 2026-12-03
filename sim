@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+command="${1:-help}"
+[[ $# == 0 ]] || shift
+case "$command" in
+    setup|check|python|isaaclab|uv|shell|stream|logs|status|stop) ;;
+    *)
+        echo "Usage: ./sim {setup|check|python|isaaclab|uv|shell|stream|logs|status|stop} [args]"
+        [[ "$command" == help || "$command" == --help ]]
+        exit
+        ;;
+esac
+set -a
+source versions.env
+[[ ! -f .env ]] || source .env
+set +a
+export LOCAL_UID="$(id -u)"
+export LOCAL_GID="$(id -g)"
+export COMPOSE_PROJECT_NAME="surf-prototyping-${USER}"
+docker=(docker)
+if ! docker info >/dev/null 2>&1; then
+    variables=LOCAL_UID,LOCAL_GID,COMPOSE_PROJECT_NAME,ISAAC_IMAGE,UV_IMAGE
+    variables+=,SURF_PROJECT,OMP_NUM_THREADS
+    docker=(sudo --preserve-env="$variables" docker)
+fi
+compose=("${docker[@]}" compose)
+
+case "$command" in
+    setup)
+        mkdir -p "${SURF_PROJECT:-project}" \
+            .state/{cache,config,omniverse,compute,kit-cache,kit-data,kit-logs,ov-data,documents,hub}
+        "${compose[@]}" build runtime
+        ;;
+    check)
+        exec "${compose[@]}" run --rm -T runtime python /opt/surf/repo/check.py
+        ;;
+    python|isaaclab|uv)
+        exec "${compose[@]}" run --rm -T runtime "$command" "$@"
+        ;;
+    shell)
+        exec "${compose[@]}" run --rm runtime bash
+        ;;
+    stream)
+        exec "${compose[@]}" up -d editor
+        ;;
+    logs)
+        exec "${compose[@]}" logs -f --tail 100 editor
+        ;;
+    status)
+        exec "${compose[@]}" ps -a
+        ;;
+    stop)
+        exec "${compose[@]}" stop -t 30 editor
+        ;;
+esac
