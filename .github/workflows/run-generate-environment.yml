@@ -1,0 +1,67 @@
+name: Generate environment on SURF
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: surf-environment-generation
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    environment: surf
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure SSH
+        env:
+          SURF_SSH_PRIVATE_KEY: ${{ secrets.SURF_SSH_PRIVATE_KEY }}
+          SURF_KNOWN_HOSTS: ${{ vars.SURF_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$SURF_SSH_PRIVATE_KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          printf '%s\n' "$SURF_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Verify VM and prepare code directory
+        env:
+          SURF_HOST: ${{ vars.SURF_HOST }}
+          SURF_USER: ${{ vars.SURF_USER }}
+        run: |
+          ssh -i "$HOME/.ssh/id_ed25519" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=20 \
+            -o StrictHostKeyChecking=yes \
+            "$SURF_USER@$SURF_HOST" \
+            'test -x "$HOME/surf-prototyping/sim" && mkdir -p "$HOME/surf-prototyping"'
+
+      - name: Upload generator
+        env:
+          SURF_HOST: ${{ vars.SURF_HOST }}
+          SURF_USER: ${{ vars.SURF_USER }}
+        run: |
+          scp -i "$HOME/.ssh/id_ed25519" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            generate_environment.py generate_environment_headless.py \
+            "$SURF_USER@$SURF_HOST:surf-prototyping/"
+
+      - name: Run generator
+        env:
+          SURF_HOST: ${{ vars.SURF_HOST }}
+          SURF_USER: ${{ vars.SURF_USER }}
+        run: |
+          ssh -i "$HOME/.ssh/id_ed25519" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=20 \
+            -o StrictHostKeyChecking=yes \
+            "$SURF_USER@$SURF_HOST" \
+            'cd "$HOME/surf-prototyping" && ./sim python /opt/surf/repo/generate_environment_headless.py'
