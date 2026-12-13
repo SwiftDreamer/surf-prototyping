@@ -12,6 +12,8 @@ x-runtime: &runtime
         NVIDIA_DRIVER_CAPABILITIES: all
         OMP_NUM_THREADS: "${OMP_NUM_THREADS:-8}"
         HISTFILE: /root/.cache/bash_history
+        TRITON_CACHE_DIR: /root/.cache/triton
+        TORCHINDUCTOR_CACHE_DIR: /root/.cache/torchinductor
     deploy:
         resources:
             reservations:
